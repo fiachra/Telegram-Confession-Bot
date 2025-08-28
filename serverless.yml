@@ -14,10 +14,8 @@ provider:
   environment:
     BOT_TOKEN: ${param:BOT_TOKEN}
     ADMIN_GROUP: ${param:ADMIN_GROUP}
-    DEST_CHAN: ${param:DEST_CHAN}
     SUPER_GROUP: ${param:SUPER_GROUP}
     CONFESSIONS_TOPIC_THREAD_ID: ${param:CONFESSIONS_TOPIC_THREAD_ID}
-    ADMIN_TOPIC_THREAD_ID: ${param:ADMIN_TOPIC_THREAD_ID}
   # Uncomment to easily set up a custom domain. Read the docs for more details:
   # https://www.serverless.com/framework/docs/providers/aws/guide/domains
   # domain: api.example.com

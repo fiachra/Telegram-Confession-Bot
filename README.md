@@ -125,10 +125,8 @@ cp .env_example .env
 # Edit .env with your values
 BOT_TOKEN=your_bot_token_from_botfather
 ADMIN_GROUP=your_admin_group_chat_id
-DEST_CHAN=your_destination_channel_id
 SUPER_GROUP=your_supergroup_id
 CONFESSIONS_TOPIC_THREAD_ID=topic_thread_id_for_confessions
-ADMIN_TOPIC_THREAD_ID=topic_thread_id_for_admin
 ```
 
 #### Configure Serverless Parameters

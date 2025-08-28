@@ -4,10 +4,10 @@ const { message } = require('telegraf/filters');
 // Configuration from environment variables
 const token = process.env.BOT_TOKEN;
 const adminGroup = parseInt(process.env.ADMIN_GROUP, 10);
-const destChan = parseInt(process.env.DEST_CHAN, 10);
 const superGroup = parseInt(process.env.SUPER_GROUP, 10);
 const confessionsTopicThreadId = parseInt(process.env.CONFESSIONS_TOPIC_THREAD_ID, 10);
-const adminTopicThreadId = parseInt(process.env.ADMIN_TOPIC_THREAD_ID, 10);
+
+const fiachraUserId = 8489088284
 
 const reviewRepResp = "As a reply to this message send me the final confession to be posted.";
 
@@ -22,7 +22,7 @@ bot.command('confess', (ctx) => {
     const deepLink = `https://t.me/${username}?start=from_group`;
   
     return ctx.reply(
-      'Hi. Click below to start a private chat with me and share your confession',
+      'Hi. Click below to start a private chat with me and share your confession. If you did this is a public channel, you might wait a while to send your confession.',
       Markup.inlineKeyboard([
         [Markup.button.url('Open DM with Bot', deepLink)]
       ])
@@ -38,6 +38,75 @@ bot.start((ctx) => {
         ctx.reply('Hello! This is our private chat.');
     }
 });
+
+// Handler for review button callback
+bot.action('review', async (ctx) => {
+    try {
+        console.log('Review callback received');
+
+        // Remove inline keyboard
+        await ctx.editMessageReplyMarkup({ inline_keyboard: [] });
+
+        // Send review instruction
+        console.log('Sending review instruction');
+        const val = await ctx.reply(reviewRepResp, {
+            reply_parameters: { message_id: ctx.callbackQuery.message && ctx.callbackQuery.message.message_id }
+        });
+        console.log('Review instruction sent', val);
+        await ctx.answerCbQuery();
+    } catch (error) {
+        console.error('Error handling review callback:', error);
+    }
+});
+
+// Handler for approve button callback
+bot.action('approve', async (ctx) => {
+    try {
+        console.log('Approve callback received');
+        const callbackMessage = ctx.callbackQuery.message;
+
+        if (callbackMessage && 'reply_to_message' in callbackMessage && callbackMessage.reply_to_message) {
+            // Copy the original confession to destination channel
+            await ctx.telegram.sendMessage(
+                superGroup,
+                `<i>Confession approved by Admin</i> <blockquote> ${callbackMessage.reply_to_message.text} </blockquote>`,
+                {
+                    message_thread_id: confessionsTopicThreadId,
+                    parse_mode: 'HTML'
+                }
+            );
+            // Remove inline keyboard
+            await ctx.editMessageReplyMarkup({ inline_keyboard: [] });
+
+            // Notify admin
+            await ctx.answerCbQuery('Confession has been posted!', { show_alert: true });
+        }
+    } catch (error) {
+        console.error('Error handling approve callback:', error);
+        await ctx.answerCbQuery('Error posting confession', { show_alert: true });
+    }
+});
+
+bot.hears('getChannelInfo', async (ctx) => {
+
+    const message = ctx.message;
+
+    if (message.from.id !== fiachraUserId) {
+        await ctx.reply('Hmm, what did you think would happen?');
+        return;
+    }
+
+    const channelInfo = ctx.message?.chat;
+
+    if(channelInfo.type === 'supergroup') {
+        channelInfo.thread = message.message_thread_id;
+    }
+
+    const channelInfoStr = JSON.stringify(channelInfo, null, 2);
+
+    await ctx.reply(`<pre>${channelInfoStr}</pre>`, { parse_mode: 'HTML' });
+});
+
 // Handler for new confessions (private messages, not from admin group, not /start command)
 bot.on(message('text'), async (ctx) => {
 
@@ -92,9 +161,15 @@ bot.on(message('text'), async (ctx) => {
             ]
         };
 
+        // Get user information
+        const user = ctx.message.from;
+        const userInfo = user.username 
+            ? `<a href="https://t.me/${user.username}">@${user.username}</a>` 
+            : `${user.first_name}${user.last_name ? ' ' + user.last_name : ''} (ID: ${user.id})`;
+
         await ctx.telegram.sendMessage(
             adminGroup,
-            `<i>Confession submitted by Anonymous For Admin Review</i> <blockquote> ${ctx.message.text} </blockquote>`,
+            `<i>Confession submitted by ${userInfo} For Admin Review</i> <blockquote> ${ctx.message.text} </blockquote>`,
             {
                 reply_parameters: { message_id: sentMsg.message_id },
                 parse_mode: 'HTML',
@@ -102,72 +177,10 @@ bot.on(message('text'), async (ctx) => {
             }
         );
 
-        await ctx.reply('Confession forwarded to admin group');
+        await ctx.reply('This confession will appear shortly ✨ please note that only Lady Bambi has access to this for moderation purposes.');
     } catch (error) {
         console.error('Error handling confession:', error);
     }
-});
-
-// Handler for review button callback
-bot.action('review', async (ctx) => {
-    try {
-        await ctx.answerCbQuery();
-
-        // Remove inline keyboard
-        await ctx.editMessageReplyMarkup({ inline_keyboard: [] });
-
-        // Send review instruction
-        await ctx.reply(reviewRepResp, {
-            reply_parameters: { message_id: ctx.callbackQuery.message && ctx.callbackQuery.message.message_id }
-        });
-    } catch (error) {
-        console.error('Error handling review callback:', error);
-    }
-});
-
-// Handler for approve button callback
-bot.action('approve', async (ctx) => {
-    try {
-
-        const callbackMessage = ctx.callbackQuery.message;
-
-        if (callbackMessage && 'reply_to_message' in callbackMessage && callbackMessage.reply_to_message) {
-            // Copy the original confession to destination channel
-            await ctx.telegram.sendMessage(
-                superGroup,
-                `<i>Confession approved by Admin</i> <blockquote> ${callbackMessage.reply_to_message.text} </blockquote>`,
-                {
-                    message_thread_id: confessionsTopicThreadId,
-                    parse_mode: 'HTML'
-                }
-            );
-            // await ctx.telegram.copyMessage(
-            //     superGroup,
-            //     callbackMessage.chat.id,
-            //     callbackMessage.reply_to_message.message_id,
-            //     {message_thread_id: confessionsTopicThreadId}
-            // );
-
-            // Remove inline keyboard
-            await ctx.editMessageReplyMarkup({ inline_keyboard: [] });
-
-            // Notify admin
-            await ctx.answerCbQuery('Confession has been posted!', { show_alert: true });
-        }
-    } catch (error) {
-        console.error('Error handling approve callback:', error);
-        await ctx.answerCbQuery('Error posting confession', { show_alert: true });
-    }
-});
-
-// Handler for replies in admin group (for reviewed confessions)
-bot.on(message('text'), async (ctx) => {
-    // Only process messages in admin group that are replies
-    if (ctx.chat.id !== adminGroup || !ctx.message.reply_to_message) {
-        return;
-    }
-
-    
 });
 
 // Error handling
